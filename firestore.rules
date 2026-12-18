@@ -1,0 +1,131 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn() &&
+        request.auth.token.email == 'jeevitha.kmys1312@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidCategory(category) {
+      return category in [
+        'Water Supply',
+        'Road Problems',
+        'Street Lights',
+        'Drainage',
+        'Sanitation',
+        'Electricity',
+        'Waste Management',
+        'Other Issues'
+      ];
+    }
+
+    function isValidStatus(status) {
+      return status in [
+        'Submitted',
+        'Under Review',
+        'In Progress',
+        'Resolved',
+        'Rejected'
+      ];
+    }
+
+    function isValidComplaint(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.registrationId is string && data.registrationId.size() >= 4 && data.registrationId.size() <= 40 &&
+        data.registrationId.matches('^[A-Z0-9\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.mobileNumber is string && data.mobileNumber.matches('^[0-9]{10}$') &&
+        data.village is string && data.village.size() >= 2 && data.village.size() <= 100 &&
+        data.gramPanchayat is string && data.gramPanchayat.size() >= 2 && data.gramPanchayat.size() <= 100 &&
+        data.district is string && data.district.size() >= 2 && data.district.size() <= 100 &&
+        data.taluk is string && data.taluk.size() >= 2 && data.taluk.size() <= 100 &&
+        data.category is string && isValidCategory(data.category) &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        data.status is string && isValidStatus(data.status) &&
+        (!('adminRemarks' in data) || (data.adminRemarks is string && data.adminRemarks.size() <= 1000)) &&
+        (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 450000)) &&
+        (!('photoName' in data) || (data.photoName is string && data.photoName.size() <= 150)) &&
+        (!('photoMimeType' in data) || (data.photoMimeType is string && data.photoMimeType in ['image/jpeg', 'image/png', 'image/webp']));
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+
+      // Avoid get()/exists() in allow list to prevent O(n) lookup costs; rely on owner UID or verified admin email token.
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid || isVerifiedAdminEmail()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(complaintId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'Submitted' &&
+        incoming().keys().hasAll([
+          'userId', 'registrationId', 'fullName', 'mobileNumber',
+          'village', 'gramPanchayat', 'district', 'taluk',
+          'category', 'description', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'registrationId', 'fullName', 'mobileNumber',
+          'village', 'gramPanchayat', 'district', 'taluk',
+          'category', 'description', 'status', 'adminRemarks',
+          'photoBase64', 'photoName', 'photoMimeType',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp &&
+        incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp &&
+        incoming().updatedAt <= request.time &&
+        isValidComplaint(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(complaintId) &&
+        isValidComplaint(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().registrationId == existing().registrationId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp &&
+        incoming().updatedAt <= request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminRemarks', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(complaintId) && isAdmin();
+    }
+  }
+}

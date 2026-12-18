@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "Complaint": {
+      "title": "Complaint",
+      "description": "A citizen grievance registered with GramConnect Gram Panchayat portal.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the citizen who registered the complaint."
+        },
+        "registrationId": {
+          "type": "string",
+          "description": "Unique human-readable complaint tracking ID (e.g., GC-2026-482910)."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the citizen filing the complaint."
+        },
+        "mobileNumber": {
+          "type": "string",
+          "description": "10-digit registered mobile number used for tracking verification."
+        },
+        "village": {
+          "type": "string",
+          "description": "Village name where the issue is located."
+        },
+        "gramPanchayat": {
+          "type": "string",
+          "description": "Gram Panchayat office name."
+        },
+        "district": {
+          "type": "string",
+          "description": "District name."
+        },
+        "taluk": {
+          "type": "string",
+          "description": "Taluk name."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Water Supply",
+            "Road Problems",
+            "Street Lights",
+            "Drainage",
+            "Sanitation",
+            "Electricity",
+            "Waste Management",
+            "Other Issues"
+          ],
+          "description": "Civic grievance category."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the problem."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Submitted",
+            "Under Review",
+            "In Progress",
+            "Resolved",
+            "Rejected"
+          ],
+          "description": "Current resolution lifecycle status."
+        },
+        "adminRemarks": {
+          "type": "string",
+          "description": "Optional remarks entered by the Gram Panchayat administrator."
+        },
+        "photoBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG/PNG/WEBP thumbnail encoded in Base64."
+        },
+        "photoName": {
+          "type": "string",
+          "description": "Original display filename of the uploaded evidence image."
+        },
+        "photoMimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"],
+          "description": "MIME type of the uploaded image."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "registrationId",
+        "fullName",
+        "mobileNumber",
+        "village",
+        "gramPanchayat",
+        "district",
+        "taluk",
+        "category",
+        "description",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Read-only administrative role marker document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Verified admin email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Admin role indicator."
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Citizen grievance records isolated per user and accessible to verified Gram Panchayat administrators."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-managed read-only admin role marker documents."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "GramConnect",
+  "description": "Your Problem, Our Responsibility. Bilingual Kannada and English Gram Panchayat complaint registration, tracking, voice assistant, and admin portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
